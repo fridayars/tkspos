@@ -42,6 +42,13 @@ echo "   https=${code443} http=${code80}"
 
 case "$code443" in
   200) echo "   OK (TLS + app)" ;;
+  302)
+    # Tamu diarahkan ke /login — itu sehat. Pastikan tujuannya memang login.
+    loc=$(curl -sk --resolve "${HOSTNAME_APP}:443:127.0.0.1" -o /dev/null -w '%{redirect_url}' "https://${HOSTNAME_APP}/" 2>/dev/null || true)
+    case "$loc" in
+      *login*) echo "   OK (TLS + app, tamu diarahkan ke /login)" ;;
+      *) echo "!! redirect tak terduga: ${loc}"; exit 1 ;;
+    esac ;;
   000)
     case "$code80" in
       200|301|302|308) echo "   OK (Caddy merutekan; TLS menunggu DNS/sertifikat)" ;;
