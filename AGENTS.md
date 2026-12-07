@@ -13,6 +13,13 @@
 Kalau branch protection di `main` sudah aktif (Settings → Branches), push langsung
 akan ditolak server. Jangan mencobanya; itu bukan cara kerja yang disepakati.
 
+Status proteksi `main` (aktif sejak 7 Des 2026): wajib Pull Request, `enforce_admins`
+aktif (admin pun tidak bisa push langsung), force-push dilarang, hapus branch
+dilarang, komentar di PR wajib diselesaikan. Jumlah approval wajib = 0, karena repo
+ini baru punya satu akun manusia — GitHub tidak mengizinkan approve PR sendiri,
+jadi angka 1 akan membuat semua PR mentok. Naikkan jadi 1 kalau sudah ada
+collaborator kedua.
+
 ## Bentuk aplikasi
 
 Laravel monolith (PHP 8.2+) + Blade + Vite/Tailwind. Bukan monorepo, bukan SPA
