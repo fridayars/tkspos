@@ -1,0 +1,82 @@
+name: deploy-prod
+
+# Produksi = shared hosting murah. Build di runner, unggah hasilnya via SFTP/FTP.
+# Tidak ada Node/PHP yang perlu jalan di hosting.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      FTP_PORT: ${{ secrets.FTP_PORT }}
+      FTP_TARGET_DIR: ${{ secrets.FTP_TARGET_DIR }}
+      FTP_PROTOCOL: ${{ secrets.FTP_PROTOCOL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.2 (sama dengan hosting)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, curl, zip, bcmath, intl, gd, pdo_mysql
+          coverage: none
+
+      - name: composer install (tanpa dev)
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --classmap-authoritative
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: build aset
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: pastikan artefak lengkap
+        run: |
+          set -e
+          test -f public/build/manifest.json || { echo "manifest Vite tidak ada"; exit 1; }
+          test -d vendor || { echo "vendor tidak ada"; exit 1; }
+          du -sh vendor public/build
+
+      - name: unggah ke hosting (SFTP/FTP)
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          PROTO="${FTP_PROTOCOL:-sftp}"
+          cat > ~/.netrc <<EOF
+          machine ${FTP_SERVER} login ${FTP_USERNAME} password ${FTP_PASSWORD}
+          EOF
+          chmod 600 ~/.netrc
+          lftp -c "
+            set net:max-retries 4;
+            set net:timeout 30;
+            set sftp:auto-confirm yes;
+            open ${PROTO}://${FTP_SERVER}:${FTP_PORT};
+            mirror -R --verbose=1 --parallel=4 --delete \
+              -x '^\.git' -x '^\.github' -x '^node_modules' -x '^tests' \
+              -x '^\.env$' -x '\.env\.example$' \
+              -x '^storage/logs' -x '^storage/framework/cache' \
+              -x '^storage/framework/sessions' -x '^storage/framework/views' \
+              ./ ${FTP_TARGET_DIR};
+            bye"
+          rm -f ~/.netrc
+
+      - name: ringkasan
+        if: always()
+        run: echo "deploy prod dari ${{ github.sha }} ke ${FTP_TARGET_DIR} — ${{ job.status }}"

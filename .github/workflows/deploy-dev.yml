@@ -1,0 +1,32 @@
+name: deploy-dev
+
+# Dev = VPS ini. SSH ke VPS, tarik kode terbaru, build aset, migrasi, reload php-fpm.
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEV_HOST }}
+          username: ${{ secrets.DEV_USER }}
+          key: ${{ secrets.DEV_SSH_KEY }}
+          known_hosts: ${{ secrets.DEV_KNOWN_HOSTS }}
+          command_timeout: 10m
+          script: |
+            set -euo pipefail
+            cd ~/tkspos
+            git fetch --prune origin
+            git reset --hard origin/dev
+            git log --oneline -1
+            bash scripts/deploy-vps.sh
