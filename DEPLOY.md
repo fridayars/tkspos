@@ -21,8 +21,23 @@ Layanan: Caddy (TLS otomatis) → php8.3-fpm → app di `/home/ubuntu/tkspos`.
 |---|---|
 | `DEV_HOST` | `43.173.35.197` |
 | `DEV_USER` | `ubuntu` |
-| `DEV_SSH_KEY` | private key deploy (ed25519), public-nya sudah di `~/.ssh/authorized_keys` |
+| `DEV_SSH_KEY` | private key deploy (ed25519) — **belum dibuat** |
 | `DEV_KNOWN_HOSTS` | output `ssh-keyscan -H 43.173.35.197` |
+
+Membuat key deploy dev (jalankan sekali, lalu tempel private key ke `DEV_SSH_KEY`
+dan hapus file-nya dari VPS):
+
+```bash
+ssh-keygen -t ed25519 -N '' -C 'deploy-tkspos-dev' -f ~/.ssh/deploy_tkspos_dev
+cat ~/.ssh/deploy_tkspos_dev.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+ssh-keyscan -H 43.173.35.197 > /tmp/known_hosts   # isi DEV_KNOWN_HOSTS
+```
+
+Catatan: `~/.ssh/authorized_keys` di VPS ini awalnya kosong (login pakai password),
+jadi key di atas memang perlu ditambahkan dulu sebelum Actions bisa SSH.
+
+Deploy dev tetap bisa jalan tanpa Actions: `bash ~/tkspos/scripts/deploy-vps.sh`.
 
 ---
 
